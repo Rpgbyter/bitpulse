@@ -1,0 +1,6 @@
+BitPulse — Commercial Software Notice
+Copyright (c) 2026 BitPulse. All Rights Reserved.
+
+This repository hosts the public showcase website and documentation for BitPulse.
+BitPulse binaries for macOS and Windows are distributed exclusively via Gumroad.
+Redistribution, resale, or reverse engineering without written permission is prohibited.

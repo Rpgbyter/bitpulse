@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BitPulse — Real-Time Companion Overlay for BitCraft Online</title>
+  <meta name="description" content="BitPulse is a lightweight, read-only, native Rust companion overlay for BitCraft Online on macOS and Windows. Live XP/hr, buff countdowns, 2D radar, recursive crafting tree, and public station watcher." />
+  <style>
+    :root {
+      --bg: #0a1018;
+      --bg-card: #121c29;
+      --bg-elev: #182536;
+      --border: #263950;
+      --text: #ecf2f8;
+      --muted: #93a7be;
+      --cyan: #54cef0;
+      --emerald: #4cd692;
+      --gold: #f4c656;
+      --crimson: #ec5e66;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #13253a 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(10, 16, 24, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 1.15rem; letter-spacing: 0.04em;
+    }
+    .pulse-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+    }
+    .nav-links { display: flex; gap: 24px; font-size: 0.92rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+
+    /* Hero */
+    .hero { padding: 72px 0 56px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; }
+    @media (max-width: 880px) { .hero { grid-template-columns: 1fr; padding-top: 44px; } }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .badge {
+      font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: rgba(76, 214, 146, 0.12); color: var(--emerald); border: 1px solid rgba(76, 214, 146, 0.35);
+    }
+    .badge.cyan { background: rgba(84, 206, 240, 0.12); color: var(--cyan); border-color: rgba(84, 206, 240, 0.35); }
+    .badge.gold { background: rgba(244, 198, 86, 0.12); color: var(--gold); border-color: rgba(244, 198, 86, 0.35); }
+
+    h1 { font-size: clamp(2.2rem, 4.2vw, 3.3rem); line-height: 1.12; font-weight: 800; margin-bottom: 16px; }
+    h1 span { color: var(--cyan); }
+    .subtitle { color: var(--muted); font-size: 1.08rem; margin-bottom: 28px; max-width: 540px; }
+
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 13px 22px; border-radius: 10px; font-weight: 700; font-size: 0.98rem;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      cursor: pointer; border: 1px solid transparent;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #2b8cb8, #3bb890);
+      color: #061018; box-shadow: 0 8px 24px rgba(76, 214, 146, 0.25);
+    }
+    .btn-secondary {
+      background: var(--bg-elev); color: var(--text); border-color: var(--cyan);
+    }
+    .cta-note { font-size: 0.84rem; color: var(--muted); }
+
+    /* Interactive HUD Mockup */
+    .hud-mock {
+      background: rgba(15, 22, 32, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .hud-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; margin-bottom: 8px; }
+    .hud-coords {
+      padding: 3px 9px; border-radius: 6px;
+      border: 1px solid var(--gold); color: var(--gold); background: rgba(244, 198, 86, 0.08);
+      font-weight: 700;
+    }
+    .hud-xp { font-size: 0.78rem; color: var(--cyan); margin-bottom: 5px; display: flex; justify-content: space-between; }
+    .xp-track { height: 6px; background: #1c2a3a; border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
+    .xp-fill { height: 100%; width: 65%; background: linear-gradient(90deg, var(--gold), var(--emerald)); }
+    .hud-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .hud-pill {
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--emerald); background: rgba(76, 214, 146, 0.1);
+    }
+    .hud-storage { font-size: 0.74rem; color: var(--gold); margin-bottom: 10px; }
+    .hud-tabs { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+    .hud-tab {
+      font-size: 0.72rem; padding: 4px 10px; border-radius: 6px;
+      background: var(--bg-elev); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .hud-tab.active { background: #23547a; border-color: var(--cyan); color: var(--text); }
+    .hud-body {
+      background: #0d141e; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 0.76rem; min-height: 140px; color: var(--text);
+    }
+
+    /* Features Grid */
+    section { padding: 56px 0; }
+    .section-title { font-size: 1.85rem; font-weight: 800; margin-bottom: 10px; }
+    .section-sub { color: var(--muted); margin-bottom: 32px; max-width: 640px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 22px;
+    }
+    .card h3 { font-size: 1.06rem; margin-bottom: 8px; color: var(--cyan); }
+    .card p { font-size: 0.92rem; color: var(--muted); }
+
+    /* Pricing */
+    .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+    .price-card {
+      background: linear-gradient(180deg, #152233, var(--bg-card));
+      border: 1px solid var(--border); border-radius: 14px; padding: 28px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .price-card.featured { border-color: var(--cyan); box-shadow: 0 12px 36px rgba(84, 206, 240, 0.12); }
+    .price { font-size: 2.3rem; font-weight: 800; color: var(--gold); margin: 10px 0 14px; }
+    .price span { font-size: 0.95rem; font-weight: 500; color: var(--muted); }
+    .check-list { list-style: none; margin-bottom: 24px; }
+    .check-list li { margin-bottom: 8px; font-size: 0.92rem; color: var(--text); }
+    .check-list li::before { content: "✓ "; color: var(--emerald); font-weight: 800; }
+
+    /* Compliance & FAQ */
+    .compliance {
+      background: rgba(76, 214, 146, 0.08); border: 1px solid rgba(76, 214, 146, 0.35);
+      border-radius: 14px; padding: 24px;
+    }
+    footer {
+      border-top: 1px solid var(--border); padding: 32px 0; text-align: center;
+      color: var(--muted); font-size: 0.85rem; margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="container nav-inner">
+      <div class="brand"><span class="pulse-dot"></span> BITPULSE</div>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#pricing">Download (£5)</a>
+        <a href="#safety">ToS Safety</a>
+        <a href="#faq">FAQ</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="badges">
+          <span class="badge">100% Read-Only • BitCraft ToS Safe</span>
+          <span class="badge cyan">Native Rust • Zero AI Overhead</span>
+          <span class="badge gold">macOS &amp; Windows</span>
+        </div>
+        <h1>The Real-Time Companion Overlay for <span>BitCraft Online</span></h1>
+        <p class="subtitle">
+          Track exact XP/hr and buff-aware Time-to-Level, plan multi-tier crafting trees across your Bag, Bank &amp; Vault, watch Region public XP stations, and navigate with an interactive 2D radar — all in a sleek, sub-1% CPU always-on-top HUD.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#pricing">Get BitPulse for macOS — £5</a>
+          <a class="btn btn-secondary" href="#pricing">Get BitPulse for Windows — £5</a>
+        </div>
+        <p class="cta-note">One-time purchase • Works with any BitCraft Online character • Instant ZIP download via Gumroad</p>
+      </div>
+
+      <div class="hud-mock">
+        <div class="hud-top">
+          <span style="color: var(--emerald); font-weight: 700;">● BITPULSE [LIVE]</span>
+          <span class="hud-coords">📍 N 2877, E 9114 (R9)</span>
+        </div>
+        <div class="hud-xp">
+          <span>XP: Slayer Lv.49 (65%) +62,122 (105.7k/hr)</span>
+          <span style="color: var(--emerald);">20m to Lv.50</span>
+        </div>
+        <div class="xp-track"><div class="xp-fill"></div></div>
+        <div class="hud-pills">
+          <span class="hud-pill">HQ EXP Pie 41:12</span>
+          <span class="hud-pill">Lv.8 Food Regen 41:12</span>
+        </div>
+        <div class="hud-storage">Bag 4/25 (Pots x12, Food x9) • Bank 181 • Vault 147</div>
+        <div class="hud-tabs" id="demoTabs">
+          <button class="hud-tab active" data-tab="craft">Craft Tree</button>
+          <button class="hud-tab" data-tab="radar">2D Radar</button>
+          <button class="hud-tab" data-tab="level">XP Stations</button>
+          <button class="hud-tab" data-tab="market">Watchlist</button>
+        </div>
+        <div class="hud-body" id="demoBody">
+          <div style="color: var(--emerald); margin-bottom: 6px;">T4 Scholar Station • Scholar Lv.40 (OK) • +18,400 XP</div>
+          <div>• Fine Pigment: 45/100 (Bank 45) — <span style="color: var(--crimson);">NEED 55</span></div>
+          <div>&nbsp;&nbsp;└─ Wildflower: 210/110 (Bag 30 • Bank 180) — <span style="color: var(--gold);">GRAB 80</span></div>
+          <div>• Fine Fish Oil: 120/200 (Vault 120) — <span style="color: var(--crimson);">NEED 80</span></div>
+          <div style="color: var(--cyan); margin-top: 8px; font-weight: 700;">NET RAW TO GATHER: 80x Fine Fish Oil</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">Built for Serious Crafters, Gatherers &amp; Grinders</h2>
+      <p class="section-sub">No bloated browser tabs, no AI lag, no manual spreadsheets. Everything updates live from BitJita with rate-limit protection.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Exact XP/hr &amp; Buff-Aware ETA</h3>
+          <p>Uses BitCraft's exact experience curve with a rolling 5-minute active window, burst turn-in filtering, and automatic projection when your +XP% food buff expires.</p>
+        </div>
+        <div class="card">
+          <h3>Recursive Multi-Tier Craft Tree</h3>
+          <p>Breaks down any recipe 3 tiers deep while subtracting what you already own in Bag, Bank, and Vault — showing the exact Net Raw Materials left to gather.</p>
+        </div>
+        <div class="card">
+          <h3>2D Radar &amp; Right-Click Custom Pins</h3>
+          <p>Plot your waypoints, visited places, and live public XP stations on a zoomable radar. Right-click anywhere to drop a pin, copy a chat link, and lock GPS.</p>
+        </div>
+        <div class="card">
+          <h3>High-XP Public Station Watcher</h3>
+          <p>Monitors your region's active public crafting stations every 3 minutes and alerts you inside the HUD whenever a new 250k+ XP station opens.</p>
+        </div>
+        <div class="card">
+          <h3>Live Buffs &amp; Food Expiry Alerts</h3>
+          <p>Real-time 1-second countdown pills for active food, potions, and debuffs — with clean in-HUD warnings at 2 minutes, 30 seconds, and expiry.</p>
+        </div>
+        <div class="card">
+          <h3>Pushable Live Coords &amp; Market Watchlist</h3>
+          <p>Click your live coordinates anytime to copy a formatted <code>[Name](coord=N,E)</code> BitCraft chat pin, and track Lowest Sell / Highest Buy spreads on your watchlist.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <h2 class="section-title">Simple One-Time Pricing</h2>
+      <p class="section-sub">No subscriptions, no account lock-in, no AI API keys. Pick your platform and start tracking in 30 seconds.</p>
+      <div class="pricing-grid">
+        <div class="price-card featured">
+          <div>
+            <h3>BitPulse for macOS</h3>
+            <div class="price">£5 <span>GBP • one-time</span></div>
+            <ul class="check-list">
+              <li>Native macOS App Bundle (<code>BitPulse.app</code>)</li>
+              <li>Apple Silicon &amp; macOS 13+ ready</li>
+              <li>Always-on-top overlay + compact Mini Mode</li>
+              <li>Zero AI dependencies — ultra-low CPU &amp; battery</li>
+              <li>All future v1.x updates included</li>
+            </ul>
+          </div>
+          <a class="btn btn-primary" style="justify-content: center;" href="https://gumroad.com" id="buyMacBtn">Buy macOS Edition (£5)</a>
+        </div>
+
+        <div class="price-card">
+          <div>
+            <h3>BitPulse for Windows</h3>
+            <div class="price">£5 <span>GBP • one-time</span></div>
+            <ul class="check-list">
+              <li>Single standalone native binary (<code>BitPulse.exe</code>)</li>
+              <li>Windows 10 &amp; Windows 11 (64-bit)</li>
+              <li>No installer required — unzip and run</li>
+              <li>Zero AI dependencies — ultra-low CPU &amp; RAM</li>
+              <li>All future v1.x updates included</li>
+            </ul>
+          </div>
+          <a class="btn btn-secondary" style="justify-content: center;" href="https://gumroad.com" id="buyWinBtn">Buy Windows Edition (£5)</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="safety">
+      <div class="compliance">
+        <h3 style="color: var(--emerald); margin-bottom: 8px;">100% Read-Only &amp; BitCraft Online ToS Compliant</h3>
+        <p style="color: var(--text); font-size: 0.94rem;">
+          BitPulse never injects into the BitCraft client, never reads game memory, never automates clicks or keystrokes, and never moves your character. All live character, buff, inventory, station, and market data is fetched cleanly via BitJita's public read-only API. Clicking any coordinate simply copies BitCraft's standard chat link <code>[Name](coord=N,E)</code> to your clipboard.
+        </p>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2 class="section-title">Frequently Asked Questions</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Does it work for any character &amp; region?</h3>
+          <p>Yes! On first launch, just type your BitCraft Online character name and click Connect. BitPulse automatically resolves your character and region.</p>
+        </div>
+        <div class="card">
+          <h3>Why is there no AI in the release build?</h3>
+          <p>Stripping out AI models means BitPulse starts instantly, uses almost zero RAM/CPU, works on every Mac and Windows PC, and never needs API keys or subscriptions.</p>
+        </div>
+        <div class="card">
+          <h3>Will it pop up annoying OS notifications?</h3>
+          <p>Never. All food warnings, station alerts, and pin confirmations appear cleanly as a subtle 4-second banner inside the HUD itself.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      BitPulse v1.0.0 — Independent third-party companion overlay for BitCraft Online. Not affiliated with Clockwork Labs.
+    </div>
+  </footer>
+
+  <script>
+    const demos = {
+      craft: `
+        <div style="color:#4cd692;margin-bottom:6px;">T4 Scholar Station • Scholar Lv.40 (OK) • +18,400 XP</div>
+        <div>• Fine Pigment: 45/100 (Bank 45) — <span style="color:#ec5e66;">NEED 55</span></div>
+        <div>&nbsp;&nbsp;└─ Wildflower: 210/110 (Bag 30 • Bank 180) — <span style="color:#f4c656;">GRAB 80</span></div>
+        <div>• Fine Fish Oil: 120/200 (Vault 120) — <span style="color:#ec5e66;">NEED 80</span></div>
+        <div style="color:#54cef0;margin-top:8px;font-weight:700;">NET RAW TO GATHER: 80x Fine Fish Oil</div>`,
+      radar: `
+        <div style="color:#4cd692;margin-bottom:6px;">GPS → New Galway T5 Smithy (420m NW • ETA 48s)</div>
+        <div>Layers: <span style="color:#54cef0;">[✓ Nodes]</span> <span style="color:#4cd692;">[✓ Places]</span> <span style="color:#f4c656;">[✓ Stations]</span></div>
+        <div style="margin-top:6px;">• Left-click any radar pin to copy chat link &amp; lock GPS</div>
+        <div>• Right-click radar anywhere to drop a custom waypoint</div>
+        <div style="color:#f4c656;margin-top:6px;">Auto Loop ready: 6 pins optimized (1,840m total circuit)</div>`,
+      level: `
+        <div style="color:#54cef0;margin-bottom:6px;">LIVE REGION 9 PUBLIC XP STATIONS (SORTED BY XP)</div>
+        <div>📍 380m NE — T5 Scholar Station (New Galway) • <span style="color:#f4c656;">640k XP</span></div>
+        <div>📍 610m W &nbsp;— T5 Smithing Forge (Starfell) • <span style="color:#f4c656;">415k XP</span></div>
+        <div>📍 920m S &nbsp;— T4 Loom (Ironvale) • <span style="color:#f4c656;">290k XP</span></div>
+        <div style="color:#4cd692;margin-top:6px;">Watcher Active: alerts in-HUD when new 250k+ XP stations open</div>`,
+      market: `
+        <div style="color:#54cef0;margin-bottom:6px;">MARKET WATCHLIST — LIVE SPREADS</div>
+        <div>• Fine Ink — Sell: <span style="color:#4cd692;">42 Hex</span> | Buy: <span style="color:#f4c656;">35 Hex</span> (Spread +7)</div>
+        <div>• Peerless Ingot — Sell: <span style="color:#4cd692;">190 Hex</span> | Buy: <span style="color:#f4c656;">165 Hex</span> (Spread +25)</div>
+        <div>• High-Quality Pie — Sell: <span style="color:#4cd692;">68 Hex</span> | Buy: <span style="color:#f4c656;">58 Hex</span> (Spread +10)</div>`
+    };
+    document.querySelectorAll('#demoTabs .hud-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#demoTabs .hud-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('demoBody').innerHTML = demos[btn.dataset.tab];
+      });
+    });
+  </script>
+</body>
+</html>
