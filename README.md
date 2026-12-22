@@ -13,8 +13,8 @@ BitPulse is a lightweight, **100% read-only**, native desktop companion overlay 
 - **Pushable Live Coords & Market Watchlist** — Click your live coordinates anytime to copy `[Name](coord=N,E)` for instant chat pasting, and monitor Lowest Sell / Highest Buy spreads across your favorite items.
 
 ## Get BitPulse (£5 GBP One-Time)
-- **BitPulse for macOS** (`BitPulse.app` — Apple Silicon / macOS 13+) — **£5 GBP on Gumroad**
-- **BitPulse for Windows** (`BitPulse.exe` — Windows 10 & 11 64-bit) — **£5 GBP on Gumroad**
+- **[BitPulse for macOS (£5 GBP on Gumroad)](https://amrree.gumroad.com/l/ufdrqk)** — Native `BitPulse.app` (Apple Silicon / macOS 13+)
+- **[BitPulse for Windows (£5 GBP on Gumroad)](https://amrree.gumroad.com/l/nzvhqb)** — Standalone `BitPulse.exe` (Windows 10 & 11 64-bit)
 
 See full features, interactive preview, and FAQ at **[https://rpgbyter.github.io/bitpulse/](https://rpgbyter.github.io/bitpulse/)**.
 
